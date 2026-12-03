@@ -344,9 +344,14 @@ export default function CartPage() {
                                 {Object.entries(
                                   item.options.customizationsDisplay,
                                 )
-                                  .filter(
-                                    ([k]) => !/size\s*breakdown/i.test(String(k)),
-                                  )
+                                  .filter(([k]) => {
+                                    const hasExplicitSize = Boolean(
+                                      item.options.customizationsDisplay.Size ||
+                                      item.options.customizationsDisplay.size ||
+                                      item.options.customizationsDisplay['Print Size']
+                                    );
+                                    return !(hasExplicitSize && /size\s*breakdown/i.test(String(k)));
+                                  })
                                   .map(([k, v]) =>
                                       v ? (
                                         <div key={k}>

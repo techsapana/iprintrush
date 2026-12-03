@@ -293,10 +293,33 @@ export default function InvoiceTemplate({ order }) {
                         const cust = item.customization || {};
                         const displaySource = cust.customizationsDisplay || cust;
                         const hiddenKeys = ['quotePayload', 'quoteSummary', 'mode', 'splitGroupId', 'splitSizeLabel', 'customizationsDisplay', 'artworkFiles', 'tempArtworkFiles', 'artworkReady', 'customSizeNote', 'splitQuote', 'customLineTotal', 'extraPrice', 'merchandiseSubtotal', 'shippingTierSubtotal', 'lineItems'];
+                        const hasExplicitSize = Boolean(
+                          displaySource.Size || displaySource.size || displaySource['Print Size']
+                        );
 
-                        return Object.entries(displaySource).map(([k, v]) => {
-                          if (hiddenKeys.includes(k)) return null;
-                          if (/size\s*breakdown/i.test(String(k))) return null;
+                        const entries = Object.entries(displaySource).filter(([k]) => {
+                          if (hiddenKeys.includes(k)) return false;
+                          if (hasExplicitSize && /size\s*breakdown/i.test(String(k))) return false;
+                          return true;
+                        });
+
+                        const hasAnySizeEntry = entries.some(([k, v]) => /size/i.test(String(k)) && v);
+                        if (!hasAnySizeEntry) {
+                          const breakdown = Array.isArray(cust.quoteSummary?.sizeBreakdown)
+                            ? cust.quoteSummary.sizeBreakdown
+                            : [];
+                          if (breakdown.length > 0) {
+                            const sizeText = breakdown
+                              .filter((s) => s?.sizeLabel)
+                              .map((s) => `${s.sizeLabel}${s.quantity ? `×${s.quantity}` : ''}`)
+                              .join(', ');
+                            if (sizeText) entries.unshift(['Size', sizeText]);
+                          } else if (cust.splitSizeLabel) {
+                            entries.unshift(['Size', cust.splitSizeLabel]);
+                          }
+                        }
+
+                        return entries.map(([k, v]) => {
 
                           let displayValue = '';
                           if (v && typeof v === 'object') {

@@ -527,10 +527,31 @@ export default function OrderDetailPage() {
                       const cust = item.customization || {};
                       const displaySource = cust.customizationsDisplay || cust;
                       const hiddenKeys = ['quotePayload', 'quoteSummary', 'mode', 'splitGroupId', 'splitSizeLabel', 'customizationsDisplay', 'artworkFiles', 'tempArtworkFiles', 'artworkReady', 'customSizeNote', 'splitQuote', 'customLineTotal', 'extraPrice', 'merchandiseSubtotal', 'shippingTierSubtotal', 'lineItems', 'quantity', 'id', 'price', 'name'];
-                      
+                      const hasExplicitSize = Boolean(
+                        displaySource.Size || displaySource.size || displaySource['Print Size']
+                      );
+
                       const entries = Object.entries(displaySource).filter(([k, v]) => {
-                        return !hiddenKeys.includes(k) && !/size\s*breakdown/i.test(String(k)) && v;
+                        if (hiddenKeys.includes(k) || !v) return false;
+                        if (hasExplicitSize && /size\s*breakdown/i.test(String(k))) return false;
+                        return true;
                       });
+
+                      const hasAnySizeEntry = entries.some(([k]) => /size/i.test(String(k)));
+                      if (!hasAnySizeEntry) {
+                        const breakdown = Array.isArray(cust.quoteSummary?.sizeBreakdown)
+                          ? cust.quoteSummary.sizeBreakdown
+                          : [];
+                        if (breakdown.length > 0) {
+                          const sizeText = breakdown
+                            .filter((s) => s?.sizeLabel)
+                            .map((s) => `${s.sizeLabel}${s.quantity ? `×${s.quantity}` : ''}`)
+                            .join(', ');
+                          if (sizeText) entries.unshift(['Size', sizeText]);
+                        } else if (cust.splitSizeLabel) {
+                          entries.unshift(['Size', cust.splitSizeLabel]);
+                        }
+                      }
 
                       if (entries.length === 0) return null;
 
